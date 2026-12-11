@@ -3,16 +3,16 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
-import cors from 'cors';
 import axios from 'axios';
 import * as cheerio from 'cheerio';
 import { GoogleGenAI } from '@google/genai';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const HOST = '0.0.0.0'; // required by Render and most container platforms
 const MAX_TEXT_LENGTH = 12000; // keep the prompt small and cheap
 
-app.use(cors());
+// Same-origin deployment (Express serves client/dist), so CORS is not needed.
 app.use(express.json({ limit: '10kb' }));
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
@@ -99,11 +99,16 @@ function getTitle(html) {
 
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
 
-// Serve the built frontend in production (client/dist), so one service runs everything.
+// Unknown API routes must not fall through to the SPA fallback.
+app.use('/api', (_req, res) => res.status(404).json({ error: 'API route not found.' }));
+
+// Serve the built frontend so frontend + API share one origin in production.
 const clientDist = path.join(path.dirname(fileURLToPath(import.meta.url)), '../client/dist');
 if (fs.existsSync(clientDist)) {
   app.use(express.static(clientDist));
   app.get('*', (_req, res) => res.sendFile(path.join(clientDist, 'index.html')));
+} else {
+  console.warn('client/dist not found — run "npm run build" to serve the frontend.');
 }
 
-app.listen(PORT, () => console.log(`WebBrief API listening on http://localhost:${PORT}`));
+app.listen(PORT, HOST, () => console.log(`WebBrief server listening on ${HOST}:${PORT}`));

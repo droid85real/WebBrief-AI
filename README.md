@@ -11,6 +11,7 @@ Paste any URL, get a short AI-written summary. React + Vite + Tailwind frontend,
 │   ├── index.js         # POST /api/summarize
 │   └── .env.example     # copy to server/.env (key lives here, never committed)
 ├── .gitignore
+├── render.yaml          # Render Blueprint (single web service)
 └── package.json         # convenience scripts
 ```
 
@@ -72,16 +73,34 @@ cd client && npm run dev
 
 ## Deploy
 
-The Express server serves `client/dist` automatically when it exists, so the whole app runs as one service.
+Frontend and API run as **one Node.js web service** on the same domain. Express serves `client/dist`, and the browser calls `/api/summarize` with a relative path, so CORS is not involved.
 
 ```bash
 npm run build      # builds client/dist
-npm start          # serves API + frontend on PORT
+npm start          # serves API + frontend on 0.0.0.0:$PORT
 ```
 
-On Render / Railway / Fly.io: set the build command to `npm run install:all && npm run build`, the start command to `npm start`, and add `GEMINI_API_KEY` as an environment variable.
+The server binds to `0.0.0.0` and uses `process.env.PORT || 5000`, so it works on any host that injects `PORT`.
 
-To host the frontend separately (Vercel/Netlify), set the build directory to `client`, the output directory to `dist`, and point `/api` to your backend URL via a rewrite/proxy rule.
+### Render
+
+The repository includes `render.yaml` (a Render Blueprint). Two ways to deploy:
+
+**Blueprint:** New → Blueprint → connect this repo. Render reads `render.yaml`, then asks for `GEMINI_API_KEY` once.
+
+**Manual web service:** New → Web Service → connect this repo, then:
+
+| Setting | Value |
+| --- | --- |
+| Runtime | Node |
+| Build command | `npm run install:all && npm run build` |
+| Start command | `npm start` |
+| Health check path | `/api/health` |
+| Environment variable | `GEMINI_API_KEY` = your key |
+
+Render injects `PORT` automatically; do not set it. Free instances sleep when idle — the first request may take a few seconds.
+
+To host the frontend separately (Vercel/Netlify) instead, set the build directory to `client`, the output directory to `dist`, and proxy `/api` to your backend URL.
 
 ## API
 
@@ -97,7 +116,7 @@ Success `200`:
 { "summary": "...", "title": "Page title", "url": "https://example.com/article" }
 ```
 
-Errors return `{ "error": "message" }` with `400` (bad URL), `422` (no readable text), or `502` (fetch/AI failure).
+Errors return `{ "error": "message" }` with `400` (bad URL), `422` (no readable text), `500` (missing server key), or `502` (fetch/AI failure).
 
 ## How it works
 

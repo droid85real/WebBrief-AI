@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: webbrief-ai
+    runtime: node
+    plan: free
+    buildCommand: npm run install:all && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      # Set the real value in the Render dashboard. Never commit it.
+      - key: GEMINI_API_KEY
+        sync: false
