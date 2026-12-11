@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Environment files — never commit real keys
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Logs and OS junk
+*.log
+.DS_Store
+.vscode/
